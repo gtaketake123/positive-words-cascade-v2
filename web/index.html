@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Positive Words Cascade V2</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #4facfe 75%, #00f2fe 100%);
+            background-size: 400% 400%;
+            animation: gradient-bg 15s ease infinite;
+            height: 100vh;
+        }
+
+        @keyframes gradient-bg {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        #canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .controls {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            max-width: 320px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .controls h2 {
+            font-size: 18px;
+            margin-bottom: 16px;
+            color: #333;
+        }
+
+        .control-group {
+            margin-bottom: 16px;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 8px;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .control-group input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .control-value {
+            display: inline-block;
+            background: #f0f0f0;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #666;
+            margin-left: 8px;
+        }
+
+        .button-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        button {
+            padding: 10px 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: white;
+            color: #333;
+            font-weight: 600;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+
+        button.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .toggle-switch {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .toggle-switch input[type="checkbox"] {
+            width: 40px;
+            height: 24px;
+            cursor: pointer;
+            appearance: none;
+            background: #ddd;
+            border-radius: 12px;
+            outline: none;
+            transition: background 0.3s;
+            position: relative;
+        }
+
+        .toggle-switch input[type="checkbox"]:checked {
+            background: #667eea;
+        }
+
+        .toggle-switch input[type="checkbox"]:before {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: white;
+            top: 2px;
+            left: 2px;
+            transition: left 0.3s;
+        }
+
+        .toggle-switch input[type="checkbox"]:checked:before {
+            left: 18px;
+        }
+
+        .play-pause-btn {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.95);
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            font-size: 20px;
+            z-index: 1000;
+        }
+
+        .play-pause-btn:hover {
+            background: white;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+        }
+
+        .falling-word {
+            position: fixed;
+            font-weight: 600;
+            white-space: nowrap;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .breathing-circle {
+            position: fixed;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        @media (max-width: 768px) {
+            .controls {
+                max-width: 100%;
+                width: calc(100% - 40px);
+                right: 20px;
+                left: 20px;
+                max-height: 50vh;
+            }
+
+            .button-group {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="play-pause-btn" id="playPauseBtn">⏸️</button>
+    
+    <div class="controls">
+        <h2>設定</h2>
+        
+        <div class="control-group">
+            <label>
+                速度
+                <span class="control-value" id="speedValue">15.0秒</span>
+            </label>
+            <input type="range" id="speedSlider" min="10" max="30" step="0.5" value="15">
+        </div>
+
+        <div class="control-group">
+            <label class="toggle-switch">
+                ランダム速度
+                <input type="checkbox" id="randomSpeedToggle">
+            </label>
+        </div>
+
+        <div class="control-group">
+            <label>出現頻度
+                <span class="control-value" id="frequencyValue">600ms</span>
+            </label>
+            <input type="range" id="frequencySlider" min="100" max="1000" step="50" value="600">
+        </div>
+
+        <div class="control-group">
+            <label>降下方向</label>
+            <div class="button-group">
+                <button id="downBtn" class="active">⬇️ 上から下</button>
+                <button id="upBtn">⬆️ 下から上</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>
+                文字の透明度
+                <span class="control-value" id="opacityValue">100%</span>
+            </label>
+            <input type="range" id="opacitySlider" min="0" max="100" step="10" value="100">
+        </div>
+
+        <div class="control-group">
+            <label class="toggle-switch">
+                深呼吸ガイド
+                <input type="checkbox" id="breathingToggle">
+            </label>
+        </div>
+
+        <div id="breathingControls" style="display: none;">
+            <div class="control-group">
+                <label>
+                    深呼吸速度
+                    <span class="control-value" id="breathingSpeedValue">10.0秒</span>
+                </label>
+                <input type="range" id="breathingSpeedSlider" min="5" max="30" step="0.5" value="10">
+            </div>
+
+            <div class="control-group">
+                <label>
+                    深呼吸透明度
+                    <span class="control-value" id="breathingOpacityValue">70%</span>
+                </label>
+                <input type="range" id="breathingOpacitySlider" min="0" max="100" step="10" value="70">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const POSITIVE_WORDS = [
+            'あなたは素晴らしい', '今この瞬間を楽しもう', '幸運が訪れる', 'できる', 'ありがとう', '大丈夫', 'やれば出来る', '笑顔で過ごそう', '前向きに', 'チャレンジしよう',
+            '成功する', '愛される', '幸せ', '感謝', '希望', '心が安らぐ', 'リラックス', '落ち着こう', 'やる気が出る', '元気が出る',
+            '明るく', '楽しく', '優しく', '強く', '自信を持とう', '今を生きる', '最高の一日', 'ありのまま', '心配ない', 'うまくいく',
+            '信じよう', '輝いている', '素敵', '美しい', '愛してる', '応援してる', '頑張って', 'ファイト', '負けないで', '勇気を出して',
+            '一歩ずつ', '焦らないで', 'ゆっくりでいい', '自分らしく', '自分を信じて', '自分を大切に', '自分を愛して', '今日も良い日', '明日はもっと良くなる', 'きっと大丈夫',
+            '必ずできる', 'あなたならできる', '可能性は無限', '夢は叶う', '奇跡は起こる', '運が良い', 'ツイてる', 'ラッキー', 'ハッピー', 'ピース',
+            'あなたはあなたであればいい', '自分なんかダメだなんて思わない', '他人と比べなくていい', '自分の良さに気づこう', '幸せだと思えることを続けよう', '明けない夜はない',
+            'やまない雨はない', '良いことが必ずやってくる', '自分で自分を褒めてあげよう', '今日がよくなかっただけ', '生まれたことに感謝', '自分らしい人生を歩もう', 'その人にしか出せない輝きがある', '自分を信じてあげよう', '自分が持っているものを大切に', '小さな幸せを実感しよう',
+            '自分のやりたいようにやってみよう', 'いくつになっても可能性は無限', '過去にとらわれすぎない', '前を向いて進もう', '自分の魅力や才能に自信を持とう', '身体をいたわる時間を作ろう', '当たり前の日々の大切さを感じよう', '普通の幸せのありがたさ', '前に進んでみよう', '新しい景色が見えてくる',
+            'ぶれない芯を持とう', '幸せは周りにあふれている', '助けてくれる人が近くにいる', '自分らしさを見失わない', '一人ではない', '支え合って生きている', '心を整える', '自分を好きになる', '心豊かに生きる', '希望を持ち続ける',
+            'ありのままの自分を受け入れる', 'ありのままの自分を愛する', '内側から美しく輝く', '一日の始まりを丁寧に', '本当の自分を見つける', '楽しいことに想いをはせる', '感謝の気持ちを持つ', '幸せを実感する', '心を磨く', 'きっと良くなる',
+            '生きているだけで価値がある', '前向きに気持ちを向上させる', '心が軽くなる', '自分の心のコップを満たす', '深呼吸しよう', '肩の力を抜こう', '今日生きていることに感謝', 'すべて上手くいっている', '自分は運がいい', '今日もいい日だった',
+            'おはよう、素敵な一日を', 'おやすみ、良い夢を', '今日もお疲れ様', 'よく頑張ったね', 'えらいね', 'すごいね', 'さすがだね', '素晴らしい', '最高', '完璧',
+            'あなたがいると場が和む', '一緒にいるとポジティブになれる', '癒されるよ', '笑顔が素敵だね', '気が利くよね', '気配りが上手だね', 'キラキラしているね', '行動力があるね', '誰からも好かれるタイプだよね', 'ファッションセンスがいいよね', '勇気があるね',
+            '前向きで励みになる', '意見が的確だよね', '集中力があるよね', '話し上手だよね', '聞き上手だよね', '信頼しているよ', '頼りになるよ', '器が大きいね', '存在感があるね', 'センスがあるね',
+            '人間味があるね', '手際がいいね', '豪快だね', 'ひとりできたんだね', '今日も元気いっぱいだね', 'お友だちに優しいところが素敵だね', 'お手伝いしてくれて助かったよ、ありがとう', 'ママ（パパ）は◯◯ちゃんのことが正しいと思うよ', 'チャレンジしたことがすごいんだよ', 'よく気づくことができたね',
+            'ママ（パパ）はどんなことがあっても◯◯ちゃんを応援するからね', '◯◯ちゃんがいるだけで幸せだよ', 'やればできるんだね', 'さすがだね', '最後までやり遂げたことがすごいことだよ', '諦めない姿が素敵だよ', 'みんなを元気にしてくれるね', '自分の意見を言えるのはすごいね', '努力しているのは知っているよ', 'すっかり大人になったね',
+            '思い切ってやってごらん', 'がんばっているのは知っているからね', '本当に助かっているよ', 'よく気づいてくれるよね', 'がんばりすぎないことも大切だよ', '自分も◯◯さんみたいになりたいです', '本当になんでも知っていますよね',
+            '人はしばしば不合理で、非論理的で、自己中心的です。それでも許しなさい。', '人にやさしくすると、人はあなたに何か隠された動機があるはずだ、と非難するかもしれません。それでも人にやさしくしなさい。', '成功をすると、不実な友と、本当の敵を得てしまうことでしょう。それでも成功しなさい。', '正直で誠実であれば、人はあなたをだますかもしれません。それでも正直に誠実でいなさい。', '歳月を費やして作り上げたものが、一晩で壊されてしまうことになるかもしれません。それでも作り続けなさい。', '心を穏やかにし幸福を見つけると、妬まれるかもしれません。それでも幸福でいなさい。', '今日善い行いをしても、次の日には忘れられるでしょう。それでも善を行いを続けなさい。', '持っている一番いいものを分け与えても、決して十分ではないでしょう。それでも一番いいものを分け与えなさい。',
+            '束縛があるからこそ、私は飛べるのだ。悲しみがあるからこそ、私は高く舞い上がれるのだ。逆境があるからこそ、私は走れるのだ。涙があるからこそ、私は前に進めるのだ。',
+            '自分を責めないで', '大丈夫、あなたは一人じゃない', 'ゆっくり休んでね', 'あなたのペースでいいよ', '無理しないでね', 'いつもありがとう', '感謝しています', 'あなたの存在が宝物', 'あなたは愛されている', 'あなたは大切な人',
+            'あなたの笑顔が世界を救う', 'あなたは光だ', 'あなたは希望だ', 'あなたは奇跡だ', 'あなたは美しい', 'あなたは強い', 'あなたは優しい', 'あなたは賢い', 'あなたは正しい', 'あなたは自由だ',
+            'あなたの未来は明るい', 'あなたの可能性は無限大', 'あなたの夢は叶う', 'あなたの願いは届く', 'あなたの心は清らか', 'あなたの魂は輝いている', 'あなたの人生は素晴らしい', 'あなたの選択は間違っていない', 'あなたの決断を信じる', 'あなたの直感を大切に',
+            '自分を許すこと', '過去は変えられないが未来は変えられる', '失敗は成功のもと', 'ピンチはチャンス', '困難を乗り越えられる力がある', '試練は成長の機会', '雨のち晴れ', '明けない夜はない', '冬は必ず春となる', '塞翁が馬',
+            '一期一会を大切に', '今を生きる', '感謝の気持ちを忘れずに', '愛と光に満たされている', 'すべてはうまくいっている', '宇宙はあなたを応援している', '神様はあなたを見守っている', 'ご先祖様に感謝', '生かされていることに感謝', 'ありがとうの魔法',
+            '愛してるの力', '幸せはいつも自分の心が決める', '心が変われば行動が変わる', '行動が変われば習慣が変わる', '習慣が変われば人格が変わる', '人格が変われば運命が変わる', '運命が変われば人生が変わる', '人生は一度きり', '後悔のないように生きる', '自分らしく輝く',
+            '自分を大切にする時間', '心と体を休める', '深呼吸でリフレッシュ', '自然の力に癒される', '音楽の力に癒される', 'アートの力に癒される', '読書の力に癒される', '映画の力に癒される', '旅の力に癒される', '食の力に癒される',
+            '笑う門には福来る', '病は気から', '健康第一', '笑顔が一番', 'ポジティブ思考', 'ネガティブな感情も大切', '感情を解放する', '泣きたいときは泣けばいい', '怒りたいときは怒ればいい', 'ありのままの自分を表現',
+            '他人の評価を気にしない', '自分軸で生きる', '自分の価値は自分で決める', '自分を愛する', '自分を尊重する', '自分を信頼する', '自分を信じる', '自分を許す', '自分を褒める', '自分を励ます',
+            'あなたは唯一無二の存在', 'あなたはかけがえのない存在', 'あなたは特別な存在', 'あなたは愛されるために生まれてきた', 'あなたは幸せになるために生まれてきた', 'あなたは夢を叶えるために生まれてきた', 'あなたは使命を果たすために生まれてきた', 'あなたは光を放つ存在', 'あなたは愛の塊', 'あなたは無限の可能性',
+            '今日も一日お疲れ様', 'ゆっくり休んでね', '明日も頑張ろう', '無理せず自分のペースで', 'いつも応援しているよ', 'あなたの味方だよ', '困ったらいつでも頼ってね', '一人で抱え込まないで', '一緒に乗り越えよう', '大丈夫、心配ないよ',
+            'あなたは強いから大丈夫', 'あなたは乗り越えられる', 'あなたは成長している', 'あなたは進化している', 'あなたは変化している', 'あなたは輝いている', 'あなたは美しい', 'あなたは素敵だ', 'あなたは最高だ', 'あなたは完璧だ',
+            'あなたは天才だ', 'あなたは才能に溢れている', 'あなたは創造性に富んでいる', 'あなたはインスピレーションの源', 'あなたは希望の星', 'あなたは未来の光', 'あなたは愛の使者', 'あなたは平和の象徴', 'あなたは幸せの配達人', 'あなたは喜びの種',
+        ];
+
+        let isPaused = false;
+        let speed = 15;
+        let frequency = 600;
+        let wordDirection = 'down';
+        let wordOpacity = 100;
+        let randomSpeed = false;
+        let breathingVisible = false;
+        let breathingSpeed = 10;
+        let breathingOpacity = 70;
+
+        const colors = ['#FF1493', '#FF69B4', '#FFB6C1', '#FF6347', '#4169E1', '#20B2AA'];
+        let wordId = 0;
+        let intervalId = null;
+        let breathingIntervalId = null;
+        let breathingCircle = null;
+
+        // DOM要素
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+        const randomSpeedToggle = document.getElementById('randomSpeedToggle');
+        const frequencySlider = document.getElementById('frequencySlider');
+        const frequencyValue = document.getElementById('frequencyValue');
+        const downBtn = document.getElementById('downBtn');
+        const upBtn = document.getElementById('upBtn');
+        const opacitySlider = document.getElementById('opacitySlider');
+        const opacityValue = document.getElementById('opacityValue');
+        const breathingToggle = document.getElementById('breathingToggle');
+        const breathingControls = document.getElementById('breathingControls');
+        const breathingSpeedSlider = document.getElementById('breathingSpeedSlider');
+        const breathingSpeedValue = document.getElementById('breathingSpeedValue');
+        const breathingOpacitySlider = document.getElementById('breathingOpacitySlider');
+        const breathingOpacityValue = document.getElementById('breathingOpacityValue');
+
+        // イベントリスナー
+        playPauseBtn.addEventListener('click', togglePlayPause);
+        speedSlider.addEventListener('input', (e) => {
+            speed = parseFloat(e.target.value);
+            speedValue.textContent = speed.toFixed(1) + '秒';
+        });
+        randomSpeedToggle.addEventListener('change', (e) => {
+            randomSpeed = e.target.checked;
+        });
+        frequencySlider.addEventListener('input', (e) => {
+            frequency = parseInt(e.target.value);
+            frequencyValue.textContent = frequency + 'ms';
+            resetInterval();
+        });
+        downBtn.addEventListener('click', () => {
+            wordDirection = 'down';
+            downBtn.classList.add('active');
+            upBtn.classList.remove('active');
+        });
+        upBtn.addEventListener('click', () => {
+            wordDirection = 'up';
+            upBtn.classList.add('active');
+            downBtn.classList.remove('active');
+        });
+        opacitySlider.addEventListener('input', (e) => {
+            wordOpacity = parseInt(e.target.value);
+            opacityValue.textContent = wordOpacity + '%';
+        });
+        breathingToggle.addEventListener('change', (e) => {
+            breathingVisible = e.target.checked;
+            breathingControls.style.display = breathingVisible ? 'block' : 'none';
+            if (breathingVisible) {
+                startBreathing();
+            } else {
+                stopBreathing();
+            }
+        });
+        breathingSpeedSlider.addEventListener('input', (e) => {
+            breathingSpeed = parseFloat(e.target.value);
+            breathingSpeedValue.textContent = breathingSpeed.toFixed(1) + '秒';
+            if (breathingVisible) {
+                stopBreathing();
+                startBreathing();
+            }
+        });
+        breathingOpacitySlider.addEventListener('input', (e) => {
+            breathingOpacity = parseInt(e.target.value);
+            breathingOpacityValue.textContent = breathingOpacity + '%';
+            if (breathingCircle) {
+                breathingCircle.style.opacity = breathingOpacity / 100;
+            }
+        });
+
+        function togglePlayPause() {
+            isPaused = !isPaused;
+            playPauseBtn.textContent = isPaused ? '▶️' : '⏸️';
+            if (!isPaused) {
+                startInterval();
+            } else {
+                clearInterval(intervalId);
+            }
+        }
+
+        function generateWord() {
+            const text = POSITIVE_WORDS[Math.floor(Math.random() * POSITIVE_WORDS.length)];
+            const fontSize = Math.random() * 20 + 16;
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            const left = Math.random() * 90 + 5;
+            
+            // 画面上半分からランダムに出現開始
+            const windowHeight = window.innerHeight;
+            const top = Math.random() * (windowHeight / 2) - 100;
+            
+            const wordSpeed = randomSpeed 
+                ? (Math.random() * (30 - 10) + 10) 
+                : speed;
+
+            const word = document.createElement('div');
+            word.className = 'falling-word';
+            word.textContent = text;
+            word.style.left = left + '%';
+            word.style.top = top + 'px';
+            word.style.fontSize = fontSize + 'px';
+            word.style.color = color;
+            word.style.opacity = wordOpacity / 100;
+            word.id = 'word-' + wordId++;
+
+            document.body.appendChild(word);
+
+            const distance = wordDirection === 'down' 
+                ? window.innerHeight - top + 100
+                : top + 100;
+            
+            const duration = wordSpeed * 1000;
+            const startTime = Date.now();
+
+            function animate() {
+                const elapsed = Date.now() - startTime;
+                const progress = elapsed / duration;
+
+                if (progress >= 1) {
+                    word.remove();
+                    return;
+                }
+
+                if (wordDirection === 'down') {
+                    word.style.transform = `translateY(${progress * distance}px)`;
+                } else {
+                    word.style.transform = `translateY(-${progress * distance}px)`;
+                }
+
+                word.style.opacity = (1 - progress) * (wordOpacity / 100);
+                requestAnimationFrame(animate);
+            }
+
+            animate();
+        }
+
+        function startInterval() {
+            clearInterval(intervalId);
+            intervalId = setInterval(() => {
+                if (!isPaused) {
+                    generateWord();
+                }
+            }, frequency);
+        }
+
+        function resetInterval() {
+            if (!isPaused) {
+                startInterval();
+            }
+        }
+
+        function startBreathing() {
+            if (breathingCircle) {
+                breathingCircle.remove();
+            }
+
+            breathingCircle = document.createElement('div');
+            breathingCircle.className = 'breathing-circle';
+            breathingCircle.style.left = '50%';
+            breathingCircle.style.top = '50%';
+            breathingCircle.style.width = '100px';
+            breathingCircle.style.height = '100px';
+            breathingCircle.style.marginLeft = '-50px';
+            breathingCircle.style.marginTop = '-50px';
+            breathingCircle.style.backgroundColor = '#FF69B4';
+            breathingCircle.style.opacity = breathingOpacity / 100;
+            document.body.appendChild(breathingCircle);
+
+            const minSize = 100;
+            const maxSize = 400;
+            const duration = breathingSpeed * 1000;
+            const startTime = Date.now();
+
+            function animateBreathing() {
+                const elapsed = Date.now() - startTime;
+                const progress = (elapsed % duration) / duration;
+
+                let size;
+                if (progress < 0.5) {
+                    size = minSize + (maxSize - minSize) * (progress * 2);
+                } else {
+                    size = maxSize - (maxSize - minSize) * ((progress - 0.5) * 2);
+                }
+
+                if (breathingCircle) {
+                    breathingCircle.style.width = size + 'px';
+                    breathingCircle.style.height = size + 'px';
+                    breathingCircle.style.marginLeft = -(size / 2) + 'px';
+                    breathingCircle.style.marginTop = -(size / 2) + 'px';
+                    requestAnimationFrame(animateBreathing);
+                }
+            }
+
+            animateBreathing();
+        }
+
+        function stopBreathing() {
+            if (breathingCircle) {
+                breathingCircle.remove();
+                breathingCircle = null;
+            }
+        }
+
+        // 初期化
+        startInterval();
+    </script>
+</body>
+</html>
