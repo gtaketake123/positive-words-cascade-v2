@@ -49,6 +49,7 @@ interface FallingWord {
   id: string;
   text: string;
   left: number;
+  top: number; // 出現位置を画面上半分からランダムに
   duration: number;
   fontSize: number;
   color: string;
@@ -58,7 +59,7 @@ export default function Home() {
   const [words, setWords] = useState<FallingWord[]>([]);
   const [isPaused, setIsPaused] = useState(false);
   const [speed, setSpeed] = useState(15000); // 初期設定15秒
-  const [frequency, setFrequency] = useState(300);
+  const [frequency, setFrequency] = useState(600); // 初期設定を現在の半分に設定
   const [showSettings, setShowSettings] = useState(false);
   const [wordDirection, setWordDirection] = useState<'down' | 'up'>('down');
   const [wordOpacity, setWordOpacity] = useState(100);
@@ -90,10 +91,15 @@ export default function Home() {
       ? (Math.random() * (30000 - 10000) + 10000) 
       : speed;
     
+    // 画面上半分からランダムに出現開始
+    const windowHeight = window.innerHeight;
+    const randomTop = Math.random() * (windowHeight / 2) - 100; // 画面上半分からランダムに
+    
     return {
       id: `word-${wordIdRef.current++}`,
       text,
       left: Math.random() * 90 + 5, // 左右に余白を持たせる
+      top: randomTop,
       duration: wordSpeed / 1000,
       fontSize,
       color: colors[Math.floor(Math.random() * colors.length)],
@@ -158,14 +164,15 @@ export default function Home() {
             className="absolute whitespace-nowrap font-semibold select-none pointer-events-none"
             style={{
               left: `${word.left}%`,
+              top: `${word.top}px`,
               fontSize: `${word.fontSize}px`,
               color: word.color,
               opacity: wordOpacity / 100,
               textShadow: '0 2px 4px rgba(0,0,0,0.1)',
               zIndex: 5,
             }}
-            initial={wordDirection === 'down' ? { y: -4000, opacity: 1 } : { y: '110vh', opacity: 1 }}
-            animate={wordDirection === 'down' ? { y: '110vh', opacity: 0 } : { y: -100, opacity: 0 }}
+            initial={wordDirection === 'down' ? { y: 0, opacity: 1 } : { y: 0, opacity: 1 }}
+            animate={wordDirection === 'down' ? { y: '110vh', opacity: 0 } : { y: -window.innerHeight - 100, opacity: 0 }}
             transition={{ duration: word.duration, ease: 'linear' }}
             onAnimationComplete={() => removeWord(word.id)}
           >
