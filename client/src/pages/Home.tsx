@@ -185,6 +185,7 @@ export default function Home() {
       {breathingVisible && (
         <div className="fixed inset-0 flex items-center justify-center pointer-events-none z-10">
           <motion.div
+            key={`breathing-${breathingSpeed}-${breathingMinSize}-${breathingMaxSize}`}
             className="rounded-full shadow-lg"
             style={{
               backgroundColor: breathingColor,
